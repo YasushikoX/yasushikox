@@ -8,15 +8,18 @@ const REPO = "YasushikoX/yasushikox";
 const source = process.argv[2];
 if (!/^[a-z]$/.test(source ?? "")) throw new Error("Say which machine this is: a, b or c");
 const PATH = `studio/ai-usage/${source}.json`;
-const find = (list) => list.find((p) => { try { execFileSync(p, ["--version"], { stdio: "ignore", windowsHide: true }); return true; } catch { return false; } });
+// On Windows t3 is a .cmd file, which only starts through a shell. Every argument here is a fixed string.
+const start = (cmd, args, options) => (/\.cmd$/i.test(cmd) ? execFileSync(`"${cmd}"`, args, { ...options, shell: true }) : execFileSync(cmd, args, options));
+const find = (list) => list.find((p) => { try { start(p, ["--version"], { stdio: "ignore", windowsHide: true }); return true; } catch { return false; } });
 const gh = find([process.env.GH_BIN, "/opt/homebrew/bin/gh", "/usr/local/bin/gh", "gh"].filter(Boolean));
 const t3 = find([process.env.T3_BIN, `${homedir()}/.t3/bin/t3`, `${homedir()}/.t3/bin/t3.exe`, "t3"].filter(Boolean));
 if (!gh || !t3) throw new Error(`missing ${gh ? "t3" : "gh"}`);
-const run = (cmd, args, input) => execFileSync(cmd, args, { input, encoding: "utf8", maxBuffer: 1e8, timeout: 120_000, windowsHide: true });
+const run = (cmd, args, input) => start(cmd, args, { input, encoding: "utf8", maxBuffer: 1e8, timeout: 120_000, windowsHide: true });
 
 const since = new Date(Date.now() - 91 * 86_400_000).toISOString().slice(0, 10);
 const usage = JSON.parse(run(t3, ["usage", "cost", "--since", since]));
-if (usage.costKind !== "api-equivalent" || !usage.buckets?.length || usage.sources.some((s) => s.status !== "ok")) throw new Error("T3 returned incomplete usage; keeping the last upload");
+// "missing" only means that tool was never used on this machine.
+if (usage.costKind !== "api-equivalent" || !usage.buckets?.length || usage.sources.some((s) => s.status !== "ok" && s.status !== "missing")) throw new Error("T3 returned incomplete usage; keeping the last upload");
 
 const fresh = {};
 for (const b of usage.buckets) {
