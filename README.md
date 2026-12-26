@@ -1,58 +1,17 @@
-<h1 align="center">Hey, I'm Yasushiko</h1>
-<p align="center">ME & CS student · Building things that move, think, and solve problems</p>
-
-<p align="center">
-  <a href="https://t.me/yasushiko">Telegram</a> ·
-  <a href="https://discord.gg/HBy6jAHG3A">Discord</a> ·
-  <a href="https://twitter.com/_yasushiko_">Twitter</a> ·
-  <a href="https://instagram.com/_yasushiko_">Instagram</a>
-</p>
-
----
-
-### About Me
-
-- Mechanical Engineering & Computer Science @ Northeastern University
-- Into robotics, automation, fabrication, and building tools that do useful things
-- Currently working in a university metal & wood shop, running TIG/MIG welding trainings
-- I like working across the full stack, from hardware to software
-
-### Projects
-
-| Project | What it does | Stack |
-|---------|-------------|-------|
-| **[Villa Bugaz](https://www.villabugaz.com)** | Full-stack rental site for a villa business with a custom admin CMS | React, Next.js, Firebase, Resend, Cloudinary |
-| **[Split The Bill](https://split-the-bill.com)** | Real-time bill splitting with live sync and QR code sharing | React, Firebase |
-| **[Linky](https://github.com/YasushikoX/Linky)** | CLI tool that automates LinkedIn engagement and job applications | Rust, ChromiumOxide, Google Gemini API |
-| **[Super Mailer](https://www.super-mailer.app/)** | AI-powered bulk email platform with personalized generation | React, Node.js, Supabase, Google Gemini API |
-| **[Ikigai](https://github.com/YasushikoX/Ikigai)** | Discord bot for gaming matchmaking · 500+ users | Python, Discord API |
-| **[Ball Buddy](https://github.com/YasushikoX/BollyBot)** | Autonomous tennis ball collection robot with computer vision | Python, 3D Printing, CAD |
-
-### Languages & Tools
-
-<p>
-  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/rust/rust-original.svg" alt="rust" width="35" height="35"/>
-  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/java/java-original.svg" alt="java" width="35" height="35"/>
-  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/python/python-original.svg" alt="python" width="35" height="35"/>
-  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/react/react-original.svg" alt="react" width="35" height="35"/>
-  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/nodejs/nodejs-original.svg" alt="node" width="35" height="35"/>
-  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/nextjs/nextjs-original.svg" alt="nextjs" width="35" height="35"/>
-  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/firebase/firebase-plain.svg" alt="firebase" width="35" height="35"/>
-  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/supabase/supabase-original.svg" alt="supabase" width="35" height="35"/>
-  <img src="https://www.vectorlogo.zone/logos/google_cloud/google_cloud-icon.svg" alt="gcp" width="35" height="35"/>
-  <img src="https://www.vectorlogo.zone/logos/git-scm/git-scm-icon.svg" alt="git" width="35" height="35"/>
-  <img src="https://cdn.worldvectorlogo.com/logos/arduino-1.svg" alt="arduino" width="35" height="35"/>
-  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/mongodb/mongodb-original.svg" alt="mongodb" width="35" height="35"/>
-</p>
-
----
-
 <div align="center">
 
-<img src="./profile-3d-contrib/profile-night-rainbow.svg" width="100%"/>
+<img src="./assets/hero.svg" width="830" alt="Yasushiko, written in dripping slime">
 
-<br/><br/>
+<!-- projects -->
+<a href="https://velocut.app"><img src="./assets/project-velocut.svg" width="415" align="top" alt="VeloCut: Turns a flat drawing into cutting paths for CNC plasma tables. Holes first, always."></a><a href="https://split-the-bill.app"><img src="./assets/project-split-the-bill.svg" width="415" align="top" alt="Split The Bill: Claim your fries. Everyone's total updates live, no account needed."></a><a href="https://github.com/YasushikoX/homelab-status"><img src="./assets/project-homelab-status.svg" width="415" align="top" alt="Homelab Status: Mission control for a house with too many servers. Fails over when one dies."></a><a href="https://github.com/YasushikoX/Linky"><img src="./assets/project-linky.svg" width="415" align="top" alt="Linky: A terminal gremlin that scrolls LinkedIn so that no human ever has to."></a><a href="https://github.com/YasushikoX/BollyBot"><img src="./assets/project-ball-buddy.svg" width="415" align="top" alt="Ball Buddy: A robot that hunts down loose tennis balls, because bending over is hard."></a><a href="https://github.com/YasushikoX/Ikigai"><img src="./assets/project-ikigai.svg" width="415" align="top" alt="Ikigai: Discord matchmaking for people with nobody to queue with. 500+ players."></a>
+<!-- /projects -->
 
-<img src="https://raw.githubusercontent.com/YasushikoX/YasushikoX/output/github-snake-dark.svg" alt="Snake animation" width="100%"/>
+<img src="./assets/year.svg" width="830" alt="The last year of contributions as a slime landscape">
+
+<img src="./assets/languages.svg" width="830" alt="Languages in public repos, as vials of slime">
+
+<a href="https://twitter.com/_yasushiko_">Twitter</a> · <a href="https://instagram.com/_yasushiko_">Instagram</a>
+
+<sub>This page redraws itself every night. <a href="./studio/generate.mjs">See how</a>.</sub>
 
 </div>

@@ -1,0 +1,33 @@
+name: Redraw profile
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["studio/**", ".github/workflows/redraw.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: redraw
+
+jobs:
+  redraw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: node studio/generate.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Commit if anything changed
+        run: |
+          git add -A assets README.md
+          git diff --cached --quiet && exit 0
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git commit -m "Redraw profile"
+          git pull --rebase
+          git push
