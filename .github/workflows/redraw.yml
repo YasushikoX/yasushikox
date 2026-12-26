@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["studio/**", ".github/workflows/redraw.yml"]
+    paths: ["studio/**", "!studio/ai-usage/**", ".github/workflows/redraw.yml"]
 
 permissions:
   contents: write
