@@ -198,8 +198,8 @@ ${wrap(p.text, 52, 2).map((line, n) => `<text x="20" y="${335 + n * 22}">${esc(l
 
 // ---------- bars made of grains ----------
 // One grain per unit, packed so the tallest bar just fits.
-function dustBars({ title, value, caption, bars, seed }) {
-  const W = 830, left = 20, width = 790, floor = 392, tallest = 232, rnd = random(seed);
+function dustBars({ title, head, bars, seed, W = 830, H = 336, floor = 276, tallest = 134, label = 14 }) {
+  const left = 20, width = W - 40, rnd = random(seed);
   const counts = bars.map((b) => Math.round(b.count)), step = width / bars.length, room = step - Math.min(3, step * .2);
   const pitch = Math.min(3, Math.sqrt(room * tallest / Math.max(1, ...counts))), size = r1(Math.max(.8, Math.min(1.5, pitch * .72)));
   const across = Math.max(1, Math.floor(room / pitch));
@@ -210,24 +210,24 @@ function dustBars({ title, value, caption, bars, seed }) {
       floor - 3 - Math.floor(i / across) * pitch - rnd() * pitch * .7]);
     return count ? `<g>${shades.map((g, i) => g.length ? `<path d="${grains(g, size)}" opacity="${[.5, .75, 1][i]}"/>` : "").join("")}</g>` : "";
   }).join("");
-  const drift = Array.from({ length: 60 }, () => {
+  const drift = Array.from({ length: Math.round(W / 14) }, () => {
     const w = Math.floor(rnd() * counts.length), high = Math.ceil(counts[w] / across) * pitch;
     return counts[w] ? `<path class="l" d="M${r1(left + w * step + rnd() * room)} ${r1(floor - high - 2 - rnd() * 14)}h${size}" opacity=".45" style="--x:${r1(rnd() * 14 - 7)}px;--y:${r1(-rnd() * 12)}px;animation-duration:${r1(4 + rnd() * 5)}s;animation-delay:${r1(-rnd() * 8)}s"/>` : "";
   }).join("");
   const months = bars.map((b, w) => ({ w, d: b.date })).filter((x, i, all) => (i ? all[i - 1].d.slice(5, 7) !== x.d.slice(5, 7) : x.d.slice(8) <= "07"))
-    .map(({ w, d }) => `<text x="${r1(left + w * step)}" y="418" class="k q" style="font-size:14px">${date(d, { month: "short" })}</text>`).join("");
-  return svg(W, 452, title,
+    .map(({ w, d }) => `<text x="${r1(left + w * step)}" y="${floor + label + 12}" class="k q" style="font-size:${label}px">${date(d, { month: "short" })}</text>`).join("");
+  return svg(W, H, title,
     `.l{animation:l 7s ease-in-out infinite alternate}@keyframes l{to{transform:translate(var(--x),var(--y))}}`,
-    `<path d="M20 .5h790" stroke="${C.line}"/>
-<text x="15" y="86" class="h" style="font-size:84px;letter-spacing:-.06em">${value}</text>
-<text x="20" y="120" style="font-size:20px">${caption}</text>
+    `${head}
 <g class="g" stroke-width="${size}">${piles}${drift}</g>
-<path d="M20 ${floor + .5}h790" stroke="${C.line}"/>${months}`);
+<path d="M20 ${floor + .5}h${width}" stroke="${C.line}"/>${months}`);
 }
 
 const year = () => dustBars({
   title: `${fmt(calendar.totalContributions)} contributions in the last year, week by week`,
-  value: fmt(calendar.totalContributions), caption: "contributions in the last year. Each grain is one.", seed: 8,
+  head: `<path d="M20 .5h790" stroke="${C.line}"/>
+<text x="15" y="86" class="h" style="font-size:84px;letter-spacing:-.06em">${fmt(calendar.totalContributions)}</text>
+<text x="20" y="120" style="font-size:20px">contributions in the last year. Each grain is one.</text>`, seed: 8,
   bars: weeks.map((week) => ({ date: week[0].date, count: week.reduce((sum, d) => sum + d.contributionCount, 0) })),
 });
 
@@ -257,8 +257,11 @@ function dustList(title, heading, items, seed) {
     `.l{animation:l 7s ease-in-out infinite alternate}@keyframes l{to{transform:translate(var(--x),var(--y))}}`);
 }
 
-const factList = (heading, facts) => list(facts.map((f) => f.join(": ")).join(". "), heading, facts.map(([label, value], i) =>
-  `<text x="20" y="${row(i)}">${label}</text><text x="395" y="${row(i)}" text-anchor="end" class="h" style="font-size:22px">${value}</text>${rule(i)}`).join(""));
+const factList = (heading, facts) => {
+  const tight = facts.length > 4, y = (i) => (tight ? 76 + i * 38 : row(i));
+  return list(facts.map((f) => f.join(": ")).join(". "), heading, facts.map(([label, value], i) =>
+    `<text x="20" y="${y(i)}">${esc(label)}</text><text x="395" y="${y(i)}" text-anchor="end" class="h" style="font-size:${tight ? 20 : 22}px">${value}</text><path d="M20 ${y(i) + (tight ? 13.5 : 16.5)}h375" stroke="${C.line}"/>`).join(""));
+};
 
 function streaks() {
   const active = days.filter((d) => d.contributionCount).length;
@@ -291,11 +294,14 @@ function spending() {
   // Days while they fit, then weeks.
   const span = ai.daily.length > 120 ? 7 : 1, bars = [];
   for (let i = 0; i < ai.daily.length; i += span) bars.push({ date: ai.daily[i].date, usd: ai.daily.slice(i, i + span).reduce((s, d) => s + d.usd, 0) });
-  // Keep the picture under about 20,000 grains however large the bill gets.
-  const grain = [1, 2, 5, 10, 20, 50, 100, 500, 1000].find((g) => ai.usd / g <= 20_000) ?? 5000;
+  // Few enough grains for a small picture, however large the bill gets.
+  const grain = [1, 2, 5, 10, 20, 50, 100, 500, 1000].find((g) => ai.usd / g <= 2500) ?? 5000;
   return dustBars({
-    title: `${usd(ai.usd)} burned on AI since ${since}, at API prices`, value: usd(ai.usd), seed: 17,
-    caption: `burned on AI since ${since}, at API prices. Each grain is ${grain === 1 ? "a dollar" : usd(grain)}.`,
+    title: `AI slop report: ${usd(ai.usd)} burned since ${since}, at API prices`, seed: 17,
+    W: 415, H: 276, floor: 238, tallest: 92, label: 11.5,
+    head: `<text x="20" y="38" class="k">AI slop report</text><text x="395" y="38" text-anchor="end" class="k q">Each grain is ${grain === 1 ? "a dollar" : usd(grain)}</text>
+<text x="17" y="96" class="h" style="font-size:56px;letter-spacing:-.06em">${usd(ai.usd)}</text>
+<text x="20" y="122">burned since ${since}, at API prices</text>`,
     bars: bars.map((b) => ({ date: b.date, count: b.usd / grain })),
   });
 }
@@ -306,13 +312,17 @@ function modelName(id) {
   return words.map((w) => (w === "gpt" ? "GPT" : w[0].toUpperCase() + w.slice(1))).join(" ");
 }
 
-const aiModels = () => dustList("Share of AI cost by model", "Models, share of cost", ai.models.slice(0, 4).map(([id, cost]) => ({ label: modelName(id), share: cost / ai.usd })), 43);
-
-function aiFacts() {
+function slop() {
   // Only contributions from the same days, or the ratio would flatter itself.
   const made = days.filter((d) => d.date >= ai.first).reduce((sum, d) => sum + d.contributionCount, 0);
-  const tokens = ai.tokens >= 1e9 ? `${(ai.tokens / 1e9).toFixed(1)} billion` : `${Math.round(ai.tokens / 1e6)} million`;
-  return factList("The bill", [["Tokens", tokens], ["Requests", fmt(ai.requests)], [`Worst day, ${date(ai.top.date, { month: "short", day: "numeric" })}`, usd(ai.top.usd)], ["Cost per contribution", `$${(ai.usd / Math.max(1, made)).toFixed(2)}`]]);
+  const tokens = ai.tokens >= 1e9 ? `${(ai.tokens / 1e9).toFixed(1)}B tokens` : `${Math.round(ai.tokens / 1e6)}M tokens`;
+  return factList("Key takeaways", [
+    ["Slop processed", tokens],
+    ["Requests for \"one last fix\"", fmt(ai.requests)],
+    ["Slop cost per contribution", `$${(ai.usd / Math.max(1, made)).toFixed(2)}`],
+    [`Peak slop, ${date(ai.top.date, { month: "short", day: "numeric" })}`, usd(ai.top.usd)],
+    ["Main suspect", modelName(ai.models[0][0])],
+  ]);
 }
 
 // ---------- contact ----------
@@ -344,7 +354,7 @@ const shown = projects();
 const files = new Map([["header.svg", await hero()]]);
 for (const [i, p] of shown.entries()) files.set(`project-${slug(p.title)}.svg`, await card(p, i));
 files.set("year.svg", year()).set("languages.svg", languages()).set("streaks.svg", streaks())
-  .set("ai-cost.svg", spending()).set("ai-models.svg", aiModels()).set("ai-facts.svg", aiFacts());
+  .set("ai-cost.svg", spending()).set("ai-slop.svg", slop());
 for (const [i, c] of contacts.entries()) files.set(`link-${slug(c[0])}.svg`, contact(c, i));
 const assets = new URL("assets/", root);
 await mkdir(assets, { recursive: true });
@@ -357,7 +367,7 @@ const image = (file, width) => `<img src="./assets/${file}.svg" width="${width}"
 const link = (url, inner) => `<a href="${esc(url)}">${inner}</a>`;
 const page = image("header", 830) + shown.map((p) => link(p.url, image(`project-${slug(p.title)}`, 415))).join("")
   + image("year", 830) + image("languages", 415) + image("streaks", 415)
-  + image("ai-cost", 830) + image("ai-models", 415) + image("ai-facts", 415) + contacts.map(([label, url]) => link(url, image(`link-${slug(label)}`, 415))).join("");
+  + image("ai-cost", 415) + image("ai-slop", 415) + contacts.map(([label, url]) => link(url, image(`link-${slug(label)}`, 415))).join("");
 await writeFile(new URL("README.md", root), `<!-- Written by studio/generate.mjs. Edit studio/projects.json instead. -->\n<div align="center">${page}</div>\n`);
 let sum = 0;
 for (const [file, content] of files) { sum += content.length; console.log(file, `${Math.round(content.length / 1024)} KB`); }
