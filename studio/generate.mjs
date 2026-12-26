@@ -85,7 +85,7 @@ async function hero() {
   const columns = 48, variants = 7, groups = Array.from({ length: columns * variants }, () => []);
   for (let i = 0; i < packed.length; i += 4) {
     const x = packed.readUInt16LE(i) / 10, y = packed.readUInt16LE(i + 2) / 10;
-    groups[Math.min(columns - 1, Math.floor(x / 790 * columns)) * variants + Math.floor(rnd() * variants)].push([x + 20, y + 74]);
+    groups[Math.min(columns - 1, Math.floor(x / 790 * columns)) * variants + Math.floor(rnd() * variants)].push([x + 20, y + 40]);
   }
   // The word gathers from dust, holds, and lets go again, left to right.
   const paths = groups.map((points, i) => {
@@ -94,13 +94,13 @@ async function hero() {
     const x = r1(Math.cos(angle) * reach), y = r1(Math.sin(angle) * reach * .8);
     return `<path d="${grains(points, 1.35)}" style="opacity:${[.8, .9, 1, 1][i % 4]};--x:${x}px;--y:${y}px;animation-delay:${Math.round(column * 22 + rnd() * 260)}ms"/>`;
   }).join("");
-  const stray = Array.from({ length: 70 }, () => `<path d="M${r1(20 + rnd() * 790)} ${r1(46 + rnd() * 200)}h1.1" opacity="${r1(.2 + rnd() * .5)}" class="s" style="--x:${r1(rnd() * 28 - 14)}px;--y:${r1(rnd() * 28 - 14)}px;animation-duration:${r1(7 + rnd() * 8)}s;animation-delay:${r1(-rnd() * 12)}s"/>`).join("");
-  return svg(830, 330, "Yasushiko. I write software for machines, and build some of the machines.",
+  const stray = Array.from({ length: 70 }, () => `<path d="M${r1(20 + rnd() * 790)} ${r1(16 + rnd() * 190)}h1.1" opacity="${r1(.2 + rnd() * .5)}" class="s" style="--x:${r1(rnd() * 28 - 14)}px;--y:${r1(rnd() * 28 - 14)}px;animation-duration:${r1(7 + rnd() * 8)}s;animation-delay:${r1(-rnd() * 12)}s"/>`).join("");
+  return svg(830, 262, "Yasushiko. I write software for machines, and build some of the machines.",
     `.w path{animation:gather 18s cubic-bezier(.3,0,.2,1) infinite backwards}
 @keyframes gather{0%{transform:translate(var(--x),var(--y));opacity:.25}8%,93%{transform:none;opacity:1}100%{transform:translate(var(--x),var(--y));opacity:.25}}
 .g .s{animation:stray 9s ease-in-out infinite alternate}@keyframes stray{to{transform:translate(var(--x),var(--y))}}`,
     `<g class="g" stroke-width="1.35">${stray}<g class="w">${paths}</g></g>
-<text x="20" y="286" style="font-size:23px">I write software for machines, and build some of the machines.</text>`);
+<text x="20" y="232" style="font-size:23px">I write software for machines, and build some of the machines.</text>`);
 }
 
 // ---------- project models ----------
@@ -137,7 +137,7 @@ function turntable(points, [yaw, tilt, swing], box, seed) {
   const reach = Math.max(...view.map((p) => Math.abs(p[1]))) + 1e-6;
   for (const p of view) {
     const [x, y] = project(p, 0);
-    if (rnd() < .035) { loose.push([x * R + (rnd() + rnd() - 1) * 26, y * R + (rnd() + rnd() - 1) * 26]); continue; }
+    if (rnd() < .035) { loose.push([x * R + (rnd() + rnd() - 1) * box.h * .1, y * R + (rnd() + rnd() - 1) * box.h * .1]); continue; }
     const slice = Math.min(slices - 1, Math.floor((p[1] / reach + 1) / 2 * slices));
     groups[slice * shades + Math.floor(rnd() * shades)].push([x * R + (rnd() - .5) * .9, y * R + (rnd() - .5) * .9]);
   }
@@ -161,14 +161,6 @@ function turntable(points, [yaw, tilt, swing], box, seed) {
     at: (x, y, z) => { const q = project([cos * x + sin * y, sin * x - cos * y, z], 0); return [ox + q[0] * R, oy + q[1] * R]; } };
 }
 
-function sparks([x, y]) {
-  const rnd = random(12);
-  return {
-    css: `.f{animation:f 1s linear infinite}@keyframes f{0%{transform:none;opacity:1}50%{transform:translate(calc(var(--x)*.6),calc(var(--y)*.6 - 7px))}100%{transform:translate(var(--x),var(--y));opacity:0}}`,
-    art: `<g class="g" stroke-width="1.2">${Array.from({ length: 46 }, () => { const a = rnd() * tau, r = 14 + rnd() * 42; return `<path class="f" d="M${r1(x)} ${r1(y)}h1.3" style="--x:${r1(Math.cos(a) * r)}px;--y:${r1(Math.sin(a) * r * .45 + 3)}px;animation-duration:${r1(.5 + rnd() * .7)}s;animation-delay:${r1(-rnd() * 2)}s"/>`; }).join("")}</g>`,
-  };
-}
-
 // ---------- project cards ----------
 function wrap(text, width, lines) {
   const out = [""];
@@ -181,19 +173,17 @@ function wrap(text, width, lines) {
 }
 
 async function card(p, i) {
-  const W = 415, box = { x: 20, y: 0, w: 375, h: 242 }, name = p.model ?? "sphere";
-  const turn = turntable(await model(name), views[name], box, 100 + i);
-  const fire = name === "plasma" ? sparks(turn.at(.004, .059, -.284)) : { css: "", art: "" };
-  const meta = p.pushedAt ? `Updated ${date(p.pushedAt, { month: "short", year: "numeric" })}` : "Live";
-  const title = p.title.length > 24 ? p.title.slice(0, 23) + "…" : p.title;
-  return svg(W, 426, `${p.title}: ${p.text}`, turn.css + fire.css,
+  const box = { x: 20, y: 10, w: 158, h: 128 }, x = 194, name = p.model ?? "sphere";
+  // A small picture needs fewer grains to stay clear.
+  const turn = turntable((await model(name)).slice(0, 3000), views[name], box, 100 + i);
+  const title = p.title.length > 16 ? p.title.slice(0, 15) + "…" : p.title;
+  return svg(415, 148, `${p.title}: ${p.text}`, turn.css,
     `<clipPath id="c"><rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="6"/></clipPath>
-<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="6" fill="${C.panel}"/><g clip-path="url(#c)">${turn.art}${fire.art}</g>
-<text x="20" y="274" class="k">${esc(p.category)}</text><text x="395" y="274" text-anchor="end" class="k q">${meta}</text>
-<text x="19" y="309" class="h" style="font-size:28px">${esc(title)}</text>
-<path d="M379 306l13-13M382 292.500h10.500V303" fill="none" stroke="${C.ink}" stroke-width="1.6"/>
-${wrap(p.text, 52, 2).map((line, n) => `<text x="20" y="${335 + n * 22}">${esc(line)}</text>`).join("")}
-<text x="20" y="387" class="k q">${esc(p.tags.join(" · "))}</text>`);
+<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="6" fill="${C.panel}"/><g clip-path="url(#c)">${turn.art}</g>
+<text x="${x - 1}" y="35" class="h" style="font-size:22px">${esc(title)}</text>
+<path d="M384 33l10-10M386 22.500h8.500V31" fill="none" stroke="${C.ink}" stroke-width="1.4"/>
+${wrap(p.text, 31, 3).map((line, n) => `<text x="${x}" y="${59 + n * 18}" style="font-size:13.5px">${esc(line)}</text>`).join("")}
+<text x="${x}" y="132" class="k q" style="font-size:10.5px">${esc(p.tags.slice(0, 3).join(" · "))}</text>`);
 }
 
 // ---------- bars made of grains ----------
@@ -223,18 +213,30 @@ function dustBars({ title, head, bars, seed, W = 830, H = 336, floor = 276, tall
 <path d="M20 ${floor + .5}h${width}" stroke="${C.line}"/>${months}`);
 }
 
-const year = () => dustBars({
-  title: `${fmt(calendar.totalContributions)} contributions in the last year, week by week`,
-  head: `<path d="M20 .5h790" stroke="${C.line}"/>
-<text x="15" y="86" class="h" style="font-size:84px;letter-spacing:-.06em">${fmt(calendar.totalContributions)}</text>
-<text x="20" y="120" style="font-size:20px">contributions in the last year. Each grain is one.</text>`, seed: 8,
+// A headline number over its chart. Each grain stands for enough units to keep the picture small.
+function headline({ title, heading, value, caption, bars, seed }) {
+  const total = bars.reduce((sum, b) => sum + b.count, 0);
+  const grain = [1, 2, 5, 10, 20, 50, 100, 500, 1000].find((g) => total / g <= 2000) ?? 5000;
+  return dustBars({
+    title, seed, W: 415, H: 256, floor: 222, tallest: 84, label: 11,
+    head: `<path d="M20 .5h375" stroke="${C.line}"/><text x="20" y="34" class="k">${heading(grain)[0]}</text><text x="395" y="34" text-anchor="end" class="k q">${heading(grain)[1]}</text>
+<text x="17" y="88" class="h" style="font-size:54px;letter-spacing:-.06em">${value}</text>
+<text x="20" y="112">${caption}</text>`,
+    bars: bars.map((b) => ({ date: b.date, count: b.count / grain })),
+  });
+}
+
+const year = () => headline({
+  title: `${fmt(calendar.totalContributions)} contributions in the last year. Current streak ${current} days, longest ${longest} days.`,
+  heading: (grain) => ["Human output, allegedly", `Each grain is ${grain}`], value: fmt(calendar.totalContributions), seed: 8,
+  caption: `contributions in a year, ${current}-day streak`,
   bars: weeks.map((week) => ({ date: week[0].date, count: week.reduce((sum, d) => sum + d.contributionCount, 0) })),
 });
 
 // ---------- languages and streaks: two lists that sit side by side ----------
-const row = (i) => 84 + i * 46;
-const list = (title, heading, rows, css = "") => svg(415, 276, title, css, `<text x="20" y="38" class="k">${heading}</text>${rows}`);
-const rule = (i) => `<path d="M20 ${row(i) + 16.5}h375" stroke="${C.line}"/>`;
+const row = (i) => 72 + i * 38;
+const list = (title, heading, rows, css = "") => svg(415, 222, title, css, `<text x="20" y="34" class="k">${heading}</text>${rows}`);
+const rule = (i) => `<path d="M20 ${row(i) + 13.5}h375" stroke="${C.line}"/>`;
 
 function languages() {
   const sizes = new Map();
@@ -257,16 +259,8 @@ function dustList(title, heading, items, seed) {
     `.l{animation:l 7s ease-in-out infinite alternate}@keyframes l{to{transform:translate(var(--x),var(--y))}}`);
 }
 
-const factList = (heading, facts) => {
-  const tight = facts.length > 4, y = (i) => (tight ? 76 + i * 38 : row(i));
-  return list(facts.map((f) => f.join(": ")).join(". "), heading, facts.map(([label, value], i) =>
-    `<text x="20" y="${y(i)}">${esc(label)}</text><text x="395" y="${y(i)}" text-anchor="end" class="h" style="font-size:${tight ? 20 : 22}px">${value}</text><path d="M20 ${y(i) + (tight ? 13.5 : 16.5)}h375" stroke="${C.line}"/>`).join(""));
-};
-
-function streaks() {
-  const active = days.filter((d) => d.contributionCount).length;
-  return factList("Activity, last year", [["Current streak", `${current} days`], ["Longest streak", `${longest} days`], [`Best day, ${date(best.date, { month: "short", day: "numeric" })}`, fmt(best.contributionCount)], ["Active days", fmt(active)]]);
-}
+const factList = (heading, facts) => list(facts.map((f) => f.join(": ")).join(". "), heading, facts.map(([label, value], i) =>
+  `<text x="20" y="${row(i)}">${esc(label)}</text><text x="395" y="${row(i)}" text-anchor="end" class="h" style="font-size:20px">${value}</text>${rule(i)}`).join(""));
 
 // ---------- AI usage ----------
 // Daily totals per machine, sent here by a small job on each one: { days: { date: { model: [dollars, tokens, requests] } } }
@@ -294,15 +288,11 @@ function spending() {
   // Days while they fit, then weeks.
   const span = ai.daily.length > 120 ? 7 : 1, bars = [];
   for (let i = 0; i < ai.daily.length; i += span) bars.push({ date: ai.daily[i].date, usd: ai.daily.slice(i, i + span).reduce((s, d) => s + d.usd, 0) });
-  // Few enough grains for a small picture, however large the bill gets.
-  const grain = [1, 2, 5, 10, 20, 50, 100, 500, 1000].find((g) => ai.usd / g <= 2500) ?? 5000;
-  return dustBars({
+  return headline({
     title: `AI slop report: ${usd(ai.usd)} burned since ${since}, at API prices`, seed: 17,
-    W: 415, H: 276, floor: 238, tallest: 92, label: 11.5,
-    head: `<text x="20" y="38" class="k">AI slop report</text><text x="395" y="38" text-anchor="end" class="k q">Each grain is ${grain === 1 ? "a dollar" : usd(grain)}</text>
-<text x="17" y="96" class="h" style="font-size:56px;letter-spacing:-.06em">${usd(ai.usd)}</text>
-<text x="20" y="122">burned since ${since}, at API prices</text>`,
-    bars: bars.map((b) => ({ date: b.date, count: b.usd / grain })),
+    heading: (grain) => ["AI slop report", `Each grain is ${usd(grain)}`], value: usd(ai.usd),
+    caption: `burned since ${since}, at API prices`,
+    bars: bars.map((b) => ({ date: b.date, count: b.usd })),
   });
 }
 
@@ -320,14 +310,13 @@ function slop() {
     ["Slop processed", tokens],
     ["Requests for \"one last fix\"", fmt(ai.requests)],
     ["Slop cost per contribution", `$${(ai.usd / Math.max(1, made)).toFixed(2)}`],
-    [`Peak slop, ${date(ai.top.date, { month: "short", day: "numeric" })}`, usd(ai.top.usd)],
     ["Main suspect", modelName(ai.models[0][0])],
   ]);
 }
 
 // ---------- contact ----------
 const contacts = [["Telegram", "https://t.me/yasushiko"], ["Twitter", "https://twitter.com/_yasushiko_"], ["Instagram", "https://instagram.com/_yasushiko_"], ["How this page draws itself", "./studio"]];
-const contact = ([label], i) => svg(415, 66, label, "", `<text x="20" y="40" class="h" style="font-size:20px;letter-spacing:-.035em">${label}</text><path d="M381 40l12-12M383.500 27.500h10V37.500" fill="none" stroke="${C.ink}" stroke-width="1.5"/>${i < 2 ? `<path d="M20 65.500h375" stroke="${C.line}"/>` : ""}`);
+const contact = ([label], i) => svg(415, 48, label, "", `<text x="20" y="31" class="h" style="font-size:18px;letter-spacing:-.035em">${label}</text><path d="M383 31l11-11M385.500 19.500h9V28.500" fill="none" stroke="${C.ink}" stroke-width="1.5"/>${i < 2 ? `<path d="M20 47.500h375" stroke="${C.line}"/>` : ""}`);
 
 // ---------- which projects ----------
 function projects() {
@@ -341,7 +330,7 @@ function projects() {
   const known = new Set([...config.projects.map((p) => p.repo?.toLowerCase()), ...config.hiddenRepos.map((r) => r.toLowerCase())]);
   // New public repos with a description get a card without anyone editing anything.
   const fresh = repos.filter((r) => r.description && !r.isArchived && !known.has(r.name.toLowerCase()) && r.createdAt.slice(0, 10) > config.newReposAfter)
-    .map((r) => ({ title: r.name.replace(/[-_]+/g, " "), text: r.description, category: "New", tags: r.languages.edges.slice(0, 3).map((e) => e.node.name), url: r.url, pushedAt: r.pushedAt }));
+    .map((r) => ({ title: r.name.replace(/[-_]+/g, " "), text: r.description, tags: r.languages.edges.slice(0, 3).map((e) => e.node.name), url: r.url, pushedAt: r.pushedAt }));
   const newest = (a, b) => b.pushedAt.localeCompare(a.pushedAt);
   const all = [...listed.filter((p) => p.pinned), ...[...fresh, ...listed.filter((p) => !p.pinned)].sort(newest)].slice(0, 8);
   // Keep the last row full.
@@ -353,7 +342,7 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g
 const shown = projects();
 const files = new Map([["header.svg", await hero()]]);
 for (const [i, p] of shown.entries()) files.set(`project-${slug(p.title)}.svg`, await card(p, i));
-files.set("year.svg", year()).set("languages.svg", languages()).set("streaks.svg", streaks())
+files.set("year.svg", year()).set("languages.svg", languages())
   .set("ai-cost.svg", spending()).set("ai-slop.svg", slop());
 for (const [i, c] of contacts.entries()) files.set(`link-${slug(c[0])}.svg`, contact(c, i));
 const assets = new URL("assets/", root);
@@ -366,8 +355,7 @@ for (const [file, content] of files) await writeFile(new URL(file, assets), cont
 const image = (file, width) => `<img src="./assets/${file}.svg" width="${width}" align="top" alt="${esc(files.get(`${file}.svg`).match(/<title>(.*)<\/title>/)[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"))}">`;
 const link = (url, inner) => `<a href="${esc(url)}">${inner}</a>`;
 const page = image("header", 830) + shown.map((p) => link(p.url, image(`project-${slug(p.title)}`, 415))).join("")
-  + image("year", 830) + image("languages", 415) + image("streaks", 415)
-  + image("ai-cost", 415) + image("ai-slop", 415) + contacts.map(([label, url]) => link(url, image(`link-${slug(label)}`, 415))).join("");
+  + image("year", 415) + image("ai-cost", 415) + image("languages", 415) + image("ai-slop", 415) + contacts.map(([label, url]) => link(url, image(`link-${slug(label)}`, 415))).join("");
 await writeFile(new URL("README.md", root), `<!-- Written by studio/generate.mjs. Edit studio/projects.json instead. -->\n<div align="center">${page}</div>\n`);
 let sum = 0;
 for (const [file, content] of files) { sum += content.length; console.log(file, `${Math.round(content.length / 1024)} KB`); }

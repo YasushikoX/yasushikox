@@ -5,7 +5,6 @@
   "projects": [
     {
       "title": "VeloCut",
-      "category": "Software",
       "text": "Nesting and toolpaths for CNC plasma tables, from a DXF file to finished G-code.",
       "tags": ["Rust", "Tauri", "PixiJS"],
       "url": "https://velocut.app",
@@ -14,8 +13,7 @@
     },
     {
       "title": "Split The Bill",
-      "category": "Software",
-      "text": "Shared bills from a photo of the receipt, with a running total for everyone at the table.",
+      "text": "Splits a bill from a photo of the receipt, with live totals for everyone.",
       "tags": ["TypeScript", "React", "Firebase"],
       "url": "https://split-the-bill.app",
       "model": "bills",
@@ -23,7 +21,6 @@
     },
     {
       "title": "Homelab Status",
-      "category": "Infrastructure",
       "text": "One page for every machine, service and backup in a home lab, with automatic failover.",
       "tags": ["Node.js", "Python", "SSH"],
       "repo": "homelab-status",
@@ -31,7 +28,6 @@
     },
     {
       "title": "Linky",
-      "category": "Software",
       "text": "Rates the posts in a LinkedIn feed and replies to the ones worth answering.",
       "tags": ["Rust", "ChromiumOxide", "Gemini"],
       "repo": "Linky",
@@ -39,7 +35,6 @@
     },
     {
       "title": "Ball Buddy",
-      "category": "Robotics",
       "text": "Spots tennis balls with a camera, drives to them and picks them up.",
       "tags": ["Python", "OpenCV", "Arduino"],
       "repo": "BollyBot",
@@ -47,7 +42,6 @@
     },
     {
       "title": "Ikigai",
-      "category": "Software",
       "text": "Matches Discord users who play the same games. More than 500 have registered.",
       "tags": ["Python", "Discord", "MongoDB"],
       "repo": "Ikigai",
