@@ -6,14 +6,14 @@ const LOGIN = "YasushikoX";
 const root = new URL("../", import.meta.url);
 const here = (path) => new URL(path, import.meta.url);
 const config = JSON.parse(await readFile(here("projects.json"), "utf8"));
-const name = JSON.parse(await readFile(here("name.json"), "utf8"));
-const font = async (file) => (await readFile(here(`fonts/${file}`))).toString("base64");
-const [display, mono] = await Promise.all([font("unbounded-700.woff2"), font("martian-mono-400.woff2")]);
+const font = async (file) => (await readFile(here(`fonts/${file}.woff2`))).toString("base64");
+const [display, body, mono] = await Promise.all(["inter-display-500", "inter-400", "studio-mono-400"].map(font));
 
-const C = { bg: "#150d20", panel: "#20142f", line: "#3a2852", text: "#f3ecff", dim: "#a996c4", slime: "#c4f53b", deep: "#5f9e1c", pink: "#ff8fc7", violet: "#a78bfa" };
+const C = { page: "#050505", ink: "#f7f7f5", grey: "#b1b1af", quiet: "#949491", line: "#2a2a29", panel: "#121212" };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const r1 = (n) => Math.round(n * 10) / 10;
 const fmt = (n) => n.toLocaleString("en-US");
+const tau = Math.PI * 2;
 // Seeded, so a run without new data gives identical files and no commit.
 const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
@@ -47,146 +47,129 @@ for (const day of days) longest = Math.max(longest, (run = day.contributionCount
 let current = 0;
 for (let i = days.length - 1 - (days.at(-1).contributionCount ? 0 : 1); i >= 0 && days[i].contributionCount; i--) current++;
 const best = days.reduce((a, b) => (b.contributionCount > a.contributionCount ? b : a));
-const shortDate = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const date = (d, options) => new Date(d).toLocaleDateString("en-US", { timeZone: "UTC", ...options });
 
 // ---------- shared drawing ----------
-// The 4px margin around each image is what spaces them out on the page.
-const svg = (w, h, title, css, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 ${w + 8} ${h + 8}" width="${w + 8}" height="${h + 8}" role="img" aria-label="${esc(title)}">
+const svg = (w, h, title, css, content) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(title)}">
 <title>${esc(title)}</title>
 <style>
-@font-face{font-family:U;src:url(data:font/woff2;base64,${display})}
-@font-face{font-family:M;src:url(data:font/woff2;base64,${mono})}
-text{fill:${C.text};font-family:M,ui-monospace,Menlo,monospace;font-size:12px}
-.u{font-family:U,"Arial Black",sans-serif}.d{fill:${C.dim}}.s{fill:${C.slime}}
+@font-face{font-family:D;src:url(data:font/woff2;base64,${display})}
+@font-face{font-family:B;src:url(data:font/woff2;base64,${body})}
+@font-face{font-family:K;src:url(data:font/woff2;base64,${mono})}
+text{fill:${C.grey};font:400 15px "Helvetica Neue",B,Arial,sans-serif;letter-spacing:-.015em}
+.h{fill:${C.ink};font-family:"Helvetica Neue",D,Arial,sans-serif;font-weight:500;letter-spacing:-.045em}
+.k{font:400 11.5px K,Menlo,Consolas,monospace;letter-spacing:.01em}.q{fill:${C.quiet}}
+.g{fill:none;stroke:#fff}
 ${css}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
-<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="18" fill="${C.bg}" stroke="${C.line}"/>
-${body}
+<rect width="${w}" height="${h}" fill="${C.page}"/>
+${content}
 </svg>
 `;
 
-// Blur, then harden the edge: nearby shapes melt together. The light makes them wet.
-const goo = (id, blur, shine = true) => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="130%" color-interpolation-filters="sRGB">
-<feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" result="b"/>
-<feColorMatrix in="b" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -9" result="g"/>
-<feComposite in="SourceGraphic" in2="g" operator="over" result="m"/>
-${shine ? `<feGaussianBlur in="m" stdDeviation="3" result="h"/>
-<feSpecularLighting in="h" surfaceScale="5" specularConstant=".9" specularExponent="28" lighting-color="#fff" result="l"><feDistantLight azimuth="235" elevation="52"/></feSpecularLighting>
-<feComposite in="l" in2="m" operator="in" result="l2"/><feComposite in="m" in2="l2" operator="arithmetic" k2="1" k3=".75"/>` : ""}</filter>`;
-
-const eye = (x, y, r, cls = "") => `<g class="${cls}" style="transform-origin:${r1(x)}px ${r1(y)}px"><circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" fill="#fff"/><circle class="look" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r * 0.52)}" fill="${C.bg}"/></g>`;
-const eyeCss = (reach) => `.blink{animation:blink 5.2s infinite}@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.06)}}
-.look{animation:look 9s ease-in-out infinite}@keyframes look{0%,18%,100%{transform:none}24%,42%{transform:translate(${-reach}px,${reach * 0.4}px)}50%,68%{transform:translate(${reach}px,${reach * 0.2}px)}75%,88%{transform:translate(0,${-reach * 0.7}px)}}`;
-
-// ---------- hero ----------
-function hero() {
-  const rnd = random(77);
-  // Drips start inside solid strokes: [letter index, position across it, length, seconds]
-  const drips = [[0, .5, 52, 7], [1, .13, 30, 6], [1, .88, 66, 9], [2, .45, 40, 8], [3, .5, 74, 10], [4, .4, 34, 6.5], [5, .14, 58, 8.5], [5, .86, 28, 7.5], [6, .5, 46, 9.5], [7, .13, 70, 8], [8, .5, 38, 7]];
-  const parts = drips.map(([i, at, len, sec], k) => {
-    const [x0, , x1, y1] = name[i].box, x = r1(x0 + (x1 - x0) * at), top = r1(y1 - 12), delay = r1(-rnd() * sec);
-    return `<g style="transform-origin:${x}px ${top}px;animation:drip ${sec}s ${delay}s ease-in-out infinite"><rect x="${x - 4.5}" y="${top}" width="9" height="${len}" rx="4.5"/><circle cx="${x}" cy="${top + len - 3}" r="6.5"/></g>
-<circle cx="${x}" cy="${r1(top + len * .8)}" r="5" style="--f:${r1(262 - top - len * .8)}px;animation:fall ${sec}s ${delay}s infinite"/>`;
-  }).join("");
-  const wave = (y, a, period) => { let d = `M${-period} 320V${y}`; for (let x = -period; x < 840 + period; x += period) d += `q${period / 4} ${-a} ${period / 2} 0t${period / 2} 0`; return d + "V320Z"; };
-  const bubbles = Array.from({ length: 9 }, () => `<circle cx="${r1(30 + rnd() * 780)}" cy="296" r="${r1(2 + rnd() * 4)}" fill="none" stroke="${C.bg}" stroke-opacity=".5" stroke-width="1.5" style="animation:rise ${r1(3 + rnd() * 4)}s ${r1(-rnd() * 6)}s infinite"/>`).join("");
-  const motes = Array.from({ length: 34 }, () => `<circle cx="${r1(rnd() * 840)}" cy="${r1(62 + rnd() * 170)}" r="${r1(.6 + rnd() * 1.3)}" fill="${rnd() > .5 ? C.violet : C.pink}" style="animation:mote ${r1(3 + rnd() * 5)}s ${r1(-rnd() * 8)}s ease-in-out infinite"/>`).join("");
-  const o = name[8].box, ox = (o[0] + o[2]) / 2, oy = (o[1] + o[3]) / 2;
-  return svg(840, 310, "Yasushiko, written in dripping slime",
-    `@keyframes drip{0%,100%{transform:scaleY(.35)}55%{transform:scaleY(1)}66%{transform:scaleY(.6)}}
-@keyframes fall{0%,52%{transform:none;opacity:0}54%{transform:none;opacity:1}72%{transform:translateY(var(--f));opacity:1}73%,100%{transform:translateY(var(--f));opacity:0}}
-@keyframes rise{0%{transform:none;opacity:0}30%{opacity:1}100%{transform:translateY(-32px);opacity:0}}
-@keyframes mote{50%{transform:translateY(-12px);opacity:.15}}
-@keyframes flow{to{transform:translateX(210px)}}
-.w1{animation:flow 9s linear infinite}.w2{animation:flow 14s linear infinite reverse}${eyeCss(4)}`,
-    `<defs>${goo("goo", 4)}<clipPath id="c"><rect x="1" y="1" width="838" height="308" rx="17"/></clipPath>
-<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="70" x2="0" y2="310"><stop stop-color="#e2ff6b"/><stop offset=".45" stop-color="${C.slime}"/><stop offset="1" stop-color="${C.deep}"/></linearGradient></defs>
-<g clip-path="url(#c)">${motes}
-<text x="60" y="48" class="d">hardware, software, and whatever oozes out between them</text>
-<path class="w2" d="${wave(264, 9, 210)}" fill="${C.deep}" opacity=".45"/>
-<g filter="url(#goo)" fill="url(#g)">${name.map((l) => `<path d="${l.d}"/>`).join("")}${parts}<path class="w1" d="${wave(272, 7, 210)}"/></g>
-${bubbles}${eye(ox, oy, r1((o[2] - o[0]) * .19), "blink")}</g>`);
+// One path per group of grains. Relative steps between neighbours keep it small.
+function grains(points, size) {
+  let d = "", px = 0, py = 0;
+  for (const [x, y] of points.map((p) => p.map((n) => Math.round(n * 10))).sort((a, b) => a[1] - b[1] || a[0] - b[0])) {
+    const dx = (x - px) / 10, dy = (y - py) / 10;
+    d += `m${dx}${dy < 0 ? "" : " "}${dy}h${size}`;
+    px = x + size * 10; py = y;
+  }
+  return d.replace(/([ m-])0\./g, "$1.");
 }
 
-// ---------- the year as slime ----------
-function year() {
-  const W = 840, H = 452, hw = 12.4, hh = 4.7, x0 = 112, y0 = 104;
-  const max = Math.log1p(best.contributionCount || 1);
-  const mix = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
-  const at = (w, d) => [x0 + (w - d) * hw, y0 + (w + d) * hh];
-  const columns = weeks.map((week, w) => `<g style="animation-delay:${r1(w * .11 - 6)}s">${week.map((day) => {
-    const [x, y] = at(w, day.weekday), t = Math.log1p(day.contributionCount) / max, h = day.contributionCount ? 6 + t * t * 70 : 2;
-    const top = day.contributionCount ? mix("#4c7a2a", "#dcff63", t) : "#2c1d40", a = hw * .92, b = hh * .92;
-    const p = (...v) => v.map(r1).join(" ");
-    return `<path fill="${mix(top, C.bg, .32)}" d="M${p(x - a, y - h)}L${p(x, y + b - h)}V${r1(y + b)}L${p(x - a, y)}Z"/><path fill="${mix(top, C.bg, .55)}" d="M${p(x + a, y - h)}L${p(x, y + b - h)}V${r1(y + b)}L${p(x + a, y)}Z"/><path fill="${top}" d="M${p(x, y - b - h)}L${p(x + a, y - h)}L${p(x, y + b - h)}L${p(x - a, y - h)}Z"/>`;
-  }).join("")}</g>`).join("\n");
-  // The resident slime hops down the front edge, one hop per month, then slides back.
-  const hops = 13, [sx, sy] = at(1.6, 8), [ex, ey] = at(weeks.length - 1.5, 8);
-  let frames = "", squash = "";
-  for (let i = 0; i <= hops; i++) {
-    const X = r1((ex - sx) * i / hops), Y = r1((ey - sy) * i / hops), P = i / hops * 92;
-    frames += `${r1(P)}%{transform:translate(${X}px,${Y}px)}`; squash += `${r1(P)}%{transform:scale(1.25,.72)}`;
-    if (i < hops) { frames += `${r1(P + 46 / hops)}%{transform:translate(${r1(X + (ex - sx) / hops / 2)}px,${r1(Y + (ey - sy) / hops / 2 - 30)}px)}`; squash += `${r1(P + 46 / hops)}%{transform:scale(.88,1.16)}`; }
+// ---------- headline ----------
+async function hero() {
+  const packed = await readFile(here("models/name.bin")), rnd = random(31);
+  const columns = 48, variants = 7, groups = Array.from({ length: columns * variants }, () => []);
+  for (let i = 0; i < packed.length; i += 4) {
+    const x = packed.readUInt16LE(i) / 10, y = packed.readUInt16LE(i + 2) / 10;
+    groups[Math.min(columns - 1, Math.floor(x / 790 * columns)) * variants + Math.floor(rnd() * variants)].push([x + 20, y + 74]);
   }
-  frames += `100%{transform:none}`; squash += `100%{transform:scale(1.25,.72)}`;
-  const months = weeks.map((week, w) => ({ w, m: week[0].date.slice(5, 7), d: week[0].date })).filter((x, i, all) => i && all[i - 1].m !== x.m)
-    .map(({ w, d }) => { const [x, y] = at(w, 9.6); return `<text x="${r1(x)}" y="${r1(y + 6)}" text-anchor="middle" class="d" style="font-size:9px">${new Date(d).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}</text>`; }).join("");
-  const stat = (x, value, label, sub) => `<text x="${x}" y="376" class="u" style="font-size:25px">${value}</text><text x="${x}" y="398" class="d" style="font-size:11px">${label}</text><text x="${x}" y="416" class="d" style="font-size:11px">${sub}</text>`;
-  return svg(W, H, `${fmt(calendar.totalContributions)} contributions in the last year. Current streak ${current} days, longest ${longest} days, best day ${best.contributionCount}.`,
-    `.wk g{animation:bob 5s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-4px)}}
-.hop{animation:hop 26s infinite ease-in-out}@keyframes hop{${frames}}.sq{animation:sq 26s infinite ease-in-out}@keyframes sq{${squash}}${eyeCss(1.2)}`,
-    `<text x="806" y="62" text-anchor="end" class="u s" style="font-size:40px">${fmt(calendar.totalContributions)}</text>
-<text x="806" y="86" text-anchor="end" class="d">contributions in the last year</text>
-${months}<g class="wk">${columns}</g>
-<g class="hop"><g class="sq" style="transform-origin:${r1(sx)}px ${r1(sy)}px"><path d="M${r1(sx - 15)} ${r1(sy)}c0-13 5-24 15-24s15 11 15 24c-5 3-25 3-30 0Z" fill="${C.pink}"/><ellipse cx="${r1(sx - 6)}" cy="${r1(sy - 18)}" rx="3" ry="2" fill="#fff" opacity=".7"/>${eye(sx - 4, sy - 10, 3.6, "blink")}${eye(sx + 6, sy - 10, 3.6, "blink")}</g></g>
-${stat(34, current, "day streak", "right now")}${stat(158, longest, "day streak", "longest")}${stat(282, best.contributionCount, "in one day", shortDate(best.date))}`);
+  // The word gathers from dust, holds, and lets go again, left to right.
+  const paths = groups.map((points, i) => {
+    if (!points.length) return "";
+    const column = Math.floor(i / variants), angle = rnd() * tau, reach = 14 + rnd() ** 2 * 54;
+    const x = r1(Math.cos(angle) * reach), y = r1(Math.sin(angle) * reach * .8);
+    return `<path d="${grains(points, 1.35)}" style="opacity:${[.8, .9, 1, 1][i % 4]};--x:${x}px;--y:${y}px;animation-delay:${Math.round(column * 22 + rnd() * 260)}ms"/>`;
+  }).join("");
+  const stray = Array.from({ length: 70 }, () => `<path d="M${r1(20 + rnd() * 790)} ${r1(46 + rnd() * 200)}h1.1" opacity="${r1(.2 + rnd() * .5)}" class="s" style="--x:${r1(rnd() * 28 - 14)}px;--y:${r1(rnd() * 28 - 14)}px;animation-duration:${r1(7 + rnd() * 8)}s;animation-delay:${r1(-rnd() * 12)}s"/>`).join("");
+  return svg(830, 330, "Yasushiko. I write software for machines, and build some of the machines.",
+    `.w path{animation:gather 18s cubic-bezier(.3,0,.2,1) infinite backwards}
+@keyframes gather{0%{transform:translate(var(--x),var(--y));opacity:.25}8%,93%{transform:none;opacity:1}100%{transform:translate(var(--x),var(--y));opacity:.25}}
+.g .s{animation:stray 9s ease-in-out infinite alternate}@keyframes stray{to{transform:translate(var(--x),var(--y))}}`,
+    `<g class="g" stroke-width="1.35">${stray}<g class="w">${paths}</g></g>
+<text x="20" y="286" style="font-size:23px">I write software for machines, and build some of the machines.</text>`);
 }
 
-// ---------- languages in vials ----------
-function vials() {
-  const sizes = new Map();
-  for (const repo of repos) for (const { size, node } of repo.languages.edges) {
-    if (config.hiddenLanguages.includes(node.name)) continue;
-    sizes.set(node.name, { size: (sizes.get(node.name)?.size ?? 0) + size, color: node.color ?? C.violet });
+// ---------- project models ----------
+async function model(name) {
+  if (name === "sphere") {
+    // For new repos that have no model of their own.
+    const rnd = random(5);
+    return Array.from({ length: 5200 }, (_, i) => {
+      const ring = i % 13, z = ring < 11 ? Math.cos(Math.PI * (ring + 1) / 12) : rnd() * 2 - 1, r = Math.sqrt(1 - z * z), a = rnd() * tau;
+      return [Math.cos(a) * r, Math.sin(a) * r, z];
+    });
   }
-  const total = [...sizes.values()].reduce((sum, l) => sum + l.size, 0) || 1;
-  const top = [...sizes].map(([lang, l]) => ({ lang, ...l, share: l.size / total })).sort((a, b) => b.size - a.size).slice(0, 6);
-  const rnd = random(9), step = 772 / Math.max(top.length, 1);
-  const tubes = top.map((l, i) => {
-    const cx = r1(34 + step * (i + .5)), h = 8 + 112 * l.share / top[0].share, y = r1(200 - h), left = cx - 24;
-    let wave = `M${left - 48} 210V${y}`; for (let k = 0; k < 4; k++) wave += "q12 -5 24 0t24 0";
-    const bubbles = Array.from({ length: h > 25 ? 4 : 1 }, () => `<circle cx="${r1(cx - 14 + rnd() * 28)}" cy="196" r="${r1(1.5 + rnd() * 2.5)}" fill="#fff" opacity=".45" style="--h:${r1(-h + 8)}px;animation:up ${r1(2.5 + rnd() * 4)}s ${r1(-rnd() * 6)}s infinite"/>`).join("");
-    return `<clipPath id="v${i}"><path d="M${left} 70h48v106a24 24 0 0 1-48 0Z"/></clipPath>
-<g clip-path="url(#v${i})"><rect x="${left}" y="70" width="48" height="130" fill="${C.panel}"/><path class="wave" style="animation-duration:${r1(3 + rnd() * 2)}s" d="${wave}V210Z" fill="${l.color}"/>${bubbles}<rect x="${left + 7}" y="78" width="5" height="96" rx="2.5" fill="#fff" opacity=".16"/></g>
-<path d="M${left} 70v106a24 24 0 0 0 48 0V70M${left - 5} 70h58" fill="none" stroke="${C.dim}" stroke-width="2" stroke-linecap="round"/>
-<text x="${cx}" y="226" text-anchor="middle">${esc(l.lang)}</text><text x="${cx}" y="244" text-anchor="middle" class="d" style="font-size:11px">${l.share < .01 ? "&lt;1" : Math.round(l.share * 100)}%</text>`;
-  }).join("");
-  return svg(840, 268, `Languages in public repos: ${top.map((l) => `${l.lang} ${Math.round(l.share * 100)}%`).join(", ")}`,
-    `.wave{animation:slosh 4s linear infinite}@keyframes slosh{to{transform:translateX(48px)}}@keyframes up{0%{transform:none}100%{transform:translateY(var(--h))}}`,
-    `<text x="34" y="42" class="u" style="font-size:15px">Specimens</text><text x="806" y="42" text-anchor="end" class="d" style="font-size:11px">share of code in public repos</text>${tubes}`);
+  // Three little-endian words per point; the high 12 bits hold the coordinate.
+  const file = await readFile(here(`models/${name}.bin`));
+  return Array.from({ length: file.length / 6 }, (_, i) => [0, 2, 4].map((o) => ((file.readUInt16LE(i * 6 + o) >> 4) - 2048) / 2047));
+}
+
+const views = { plasma: [.44, .51, .2], bills: [-.38, .31, .42], pulse: [-.31, .19, .42], links: [.06, .05, .38], "ball-buddy": [2.35, .5, .42], pad: [-.24, .28, .42], sphere: [.3, .4, .5] };
+
+// Turning a model seen without perspective moves every point at the same depth by the same
+// affine transform. Cut it into thin slices by depth and CSS can turn it in real 3D.
+function turntable(points, [yaw, tilt, swing], box, seed) {
+  const rnd = random(seed), cos = Math.cos(yaw), sin = Math.sin(yaw), up = Math.sin(tilt), flat = Math.cos(tilt);
+  const view = points.map(([x, y, z]) => [cos * x + sin * y, sin * x - cos * y, z]);
+  const project = ([a, b, z], t) => [Math.cos(t) * a - Math.sin(t) * b, (Math.sin(t) * a + Math.cos(t) * b) * up - z * flat];
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (const t of [-swing, 0, swing]) for (const p of view) {
+    const [x, y] = project(p, t);
+    left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+  }
+  const R = Math.min(box.w * .86 / (right - left), box.h * .84 / (bottom - top));
+  const ox = box.x + box.w / 2 - R * (left + right) / 2, oy = box.y + box.h / 2 - R * (top + bottom) / 2;
+  const slices = 44, shades = 3, groups = Array.from({ length: slices * shades }, () => []), loose = [];
+  const reach = Math.max(...view.map((p) => Math.abs(p[1]))) + 1e-6;
+  for (const p of view) {
+    const [x, y] = project(p, 0);
+    if (rnd() < .035) { loose.push([x * R + (rnd() + rnd() - 1) * 26, y * R + (rnd() + rnd() - 1) * 26]); continue; }
+    const slice = Math.min(slices - 1, Math.floor((p[1] / reach + 1) / 2 * slices));
+    groups[slice * shades + Math.floor(rnd() * shades)].push([x * R + (rnd() - .5) * .9, y * R + (rnd() - .5) * .9]);
+  }
+  let css = "", art = "";
+  const steps = 14;
+  for (let s = 0; s < slices; s++) {
+    const own = groups.slice(s * shades, (s + 1) * shades);
+    if (!own.some((g) => g.length)) continue;
+    const b = ((s + .5) / slices * 2 - 1) * reach * R;
+    let frames = "";
+    for (let i = 0; i <= steps; i++) {
+      const t = swing * Math.sin((i / steps - .5) * Math.PI), c = Math.cos(t), n = Math.sin(t);
+      frames += `${r1(i / steps * 100)}%{transform:matrix(${c.toFixed(4)},${(up * n).toFixed(4)},0,1,${(-n * b).toFixed(2)},${(up * b * (c - 1)).toFixed(2)})}`;
+    }
+    css += `@keyframes t${s}{${frames}}`;
+    art += `<g style="animation-name:t${s}">${own.map((g, i) => g.length ? `<path d="${grains(g, 1.1)}" opacity="${[.45, .7, .95][i]}"/>` : "").join("")}</g>`;
+  }
+  const drift = Array.from({ length: 16 }, (_, i) => `<path class="l" d="${grains(loose.filter((_, j) => j % 16 === i), 1.1)}" opacity="${r1(.3 + rnd() * .4)}" style="--x:${r1(rnd() * 22 - 11)}px;--y:${r1(rnd() * 22 - 11)}px;animation-duration:${r1(5 + rnd() * 6)}s;animation-delay:${r1(-rnd() * 9)}s"/>`).join("");
+  css += `.t g{animation:9s linear -4.5s infinite alternate}.l{animation:l 7s ease-in-out infinite alternate}@keyframes l{from{transform:translate(calc(var(--x)*-1),calc(var(--y)*-1))}to{transform:translate(var(--x),var(--y))}}`;
+  return { css, art: `<g transform="translate(${r1(ox)} ${r1(oy)})" class="g" stroke-width="1.1"><g class="t">${art}</g>${drift}</g>`,
+    at: (x, y, z) => { const q = project([cos * x + sin * y, sin * x - cos * y, z], 0); return [ox + q[0] * R, oy + q[1] * R]; } };
+}
+
+function sparks([x, y]) {
+  const rnd = random(12);
+  return {
+    css: `.f{animation:f 1s linear infinite}@keyframes f{0%{transform:none;opacity:1}50%{transform:translate(calc(var(--x)*.6),calc(var(--y)*.6 - 7px))}100%{transform:translate(var(--x),var(--y));opacity:0}}`,
+    art: `<g class="g" stroke-width="1.2">${Array.from({ length: 46 }, () => { const a = rnd() * tau, r = 14 + rnd() * 42; return `<path class="f" d="M${r1(x)} ${r1(y)}h1.3" style="--x:${r1(Math.cos(a) * r)}px;--y:${r1(Math.sin(a) * r * .45 + 3)}px;animation-duration:${r1(.5 + rnd() * .7)}s;animation-delay:${r1(-rnd() * 2)}s"/>`; }).join("")}</g>`,
+  };
 }
 
 // ---------- project cards ----------
-// Each drawing lives in a 100 x 100 box.
-const art = {
-  torch: [`.cut{stroke-dasharray:100;animation:cut 7s infinite}.o{animation-name:cut2}@keyframes cut{0%{stroke-dashoffset:100}30%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:0;opacity:0}}@keyframes cut2{0%,34%{stroke-dashoffset:100}88%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:0;opacity:0}}
-.t1{animation:t1 7s infinite;transform-origin:50px 50px}@keyframes t1{0%{transform:none}30%{transform:rotate(360deg);opacity:1}31%,100%{transform:rotate(360deg);opacity:0}}.t2{animation:t2 7s infinite;transform-origin:50px 50px}@keyframes t2{0%,33%{transform:none;opacity:0}34%{transform:none;opacity:1}88%{transform:rotate(360deg);opacity:1}89%,100%{transform:rotate(360deg);opacity:0}}`,
-    `<circle cx="50" cy="50" r="38" fill="none" stroke="${C.line}" stroke-width="3"/><circle cx="50" cy="50" r="16" fill="none" stroke="${C.line}" stroke-width="3"/><circle class="cut" pathLength="100" cx="50" cy="50" r="16" fill="none" stroke="${C.slime}" stroke-width="3"/><circle class="cut o" pathLength="100" cx="50" cy="50" r="38" fill="none" stroke="${C.slime}" stroke-width="3"/><g class="t1"><circle cx="66" cy="50" r="9" fill="${C.pink}" opacity=".35"/><circle cx="66" cy="50" r="4" fill="#fff"/></g><g class="t2"><circle cx="88" cy="50" r="9" fill="${C.pink}" opacity=".35"/><circle cx="88" cy="50" r="4" fill="#fff"/></g>`],
-  pulse: [`.p{stroke-dasharray:30 70;animation:p 2.6s linear infinite}@keyframes p{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}.led{animation:led 2.6s infinite}@keyframes led{50%{opacity:.2}}`,
-    [14, 40, 66].map((y, i) => `<rect x="8" y="${y}" width="84" height="21" rx="7" fill="${C.panel}" stroke="${C.line}" stroke-width="2"/><circle class="led" style="animation-delay:${-i * .7}s" cx="20" cy="${y + 10.5}" r="3.5" fill="${i === 2 ? C.pink : C.slime}"/><path class="p" style="animation-delay:${-i * .5}s" pathLength="100" d="M32 ${y + 11}h14l4-7 6 13 5-9 3 3h20" fill="none" stroke="${C.slime}" stroke-width="2" stroke-linejoin="round"/>`).join("")],
-  bill: [`.l{animation:l 4.5s ease-in-out infinite}.r{animation:r 4.5s ease-in-out infinite}@keyframes l{0%,25%,100%{transform:none}50%,80%{transform:translate(-9px,3px) rotate(-7deg)}}@keyframes r{0%,25%,100%{transform:none}50%,80%{transform:translate(9px,3px) rotate(7deg)}}.l,.r{transform-origin:50px 90px}`,
-    `<g class="l"><path d="M22 12h28v76l-7-6-7 6-7-6-7 6Z" fill="${C.slime}"/><path d="M29 28h14M29 40h10M29 52h14" stroke="${C.bg}" stroke-width="3" stroke-linecap="round"/></g><g class="r"><path d="M50 12h28v76l-7-6-7 6-7-6-7 6Z" fill="${C.violet}"/><path d="M57 28h14M61 40h10M57 52h14" stroke="${C.bg}" stroke-width="3" stroke-linecap="round"/></g>`],
-  links: [`.n{animation:n 3.6s ease-in-out infinite}@keyframes n{50%{transform:scale(1.25)}}.e{stroke-dasharray:4 6;animation:e 1.4s linear infinite}@keyframes e{to{stroke-dashoffset:-20}}`,
-    `<path class="e" d="M50 50 18 22M50 50 84 28M50 50 24 82M50 50 80 78" stroke="${C.dim}" stroke-width="2"/>${[[18, 22, C.violet, 9], [84, 28, C.pink, 8], [24, 82, C.pink, 8], [80, 78, C.violet, 10], [50, 50, C.slime, 16]].map(([x, y, c, r], i) => `<circle class="n" style="transform-origin:${x}px ${y}px;animation-delay:${-i * .7}s" cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`).join("")}`],
-  ball: [`.b{animation:b 1.5s infinite}@keyframes b{0%,100%{transform:translateY(0);animation-timing-function:cubic-bezier(.2,.6,.4,1)}50%{transform:translateY(-44px);animation-timing-function:cubic-bezier(.6,0,.8,.4)}}.sp{transform-origin:50px 68px;animation:sp 3s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}.sh{transform-origin:50px 91px;animation:sh 1.5s ease-in-out infinite}@keyframes sh{50%{transform:scaleX(.45);opacity:.4}}`,
-    `<ellipse class="sh" cx="50" cy="91" rx="20" ry="4" fill="#000" opacity=".6"/><g class="b"><g class="sp"><circle cx="50" cy="68" r="21" fill="${C.slime}"/><path d="M35 53q14 15 0 30M65 53q-14 15 0 30" fill="none" stroke="#fff" stroke-width="3"/></g></g>`],
-  merge: [`.a{animation:ma 5s ease-in-out infinite}.z{animation:mz 5s ease-in-out infinite}@keyframes ma{50%{transform:translateX(20px)}}@keyframes mz{50%{transform:translateX(-20px)}}`,
-    `${goo("mg", 5, false)}<g filter="url(#mg)"><circle class="a" cx="26" cy="50" r="19" fill="${C.slime}"/><circle class="z" cx="74" cy="50" r="19" fill="${C.pink}"/></g><g class="a">${eye(22, 47, 4)}${eye(32, 47, 4)}</g><g class="z">${eye(68, 47, 4)}${eye(78, 47, 4)}</g>`],
-  blob: [`.bl{transform-origin:50px 86px;animation:bl 2.8s ease-in-out infinite}@keyframes bl{50%{transform:scale(1.12,.86)}}${eyeCss(2)}`,
-    `<g class="bl"><path d="M12 86c0-38 14-66 38-66s38 28 38 66c-12 6-64 6-76 0Z" fill="${C.slime}"/><ellipse cx="35" cy="38" rx="6" ry="4" fill="#fff" opacity=".7"/>${eye(40, 58, 8, "blink")}${eye(62, 58, 8, "blink")}</g>`],
-};
-
 function wrap(text, width, lines) {
   const out = [""];
   for (const word of text.split(/\s+/)) {
@@ -197,48 +180,123 @@ function wrap(text, width, lines) {
   return out;
 }
 
-function card(p) {
-  const [css, drawing] = art[p.art] ?? art.blob;
-  const status = p.pushedAt ? `updated ${new Date(p.pushedAt).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })}` : "live";
-  const stars = p.stars ? ` · ★ ${p.stars}` : "";
-  return svg(416, 192, `${p.title}: ${p.text}`, `.live{animation:lv 2s infinite}@keyframes lv{50%{opacity:.25}}${css}`,
-    `<g transform="translate(290 24)">${drawing}</g>
-<text x="24" y="46" class="u" style="font-size:${p.title.length > 15 ? 14 : 18}px">${esc(p.title.length > 22 ? p.title.slice(0, 21) + "…" : p.title)}</text>
-${wrap(p.text, 33, 4).map((line, i) => `<text x="24" y="${74 + i * 18}" class="d" style="font-size:11.5px">${esc(line)}</text>`).join("")}
-<circle class="${p.pushedAt ? "" : "live"}" cx="28" cy="168" r="4" fill="${p.pushedAt ? C.violet : C.slime}"/><text x="40" y="172" style="font-size:10.5px">${status}${stars}</text>
-<text x="388" y="172" text-anchor="end" class="s" style="font-size:10.5px">${esc(p.tags.join(" · "))}</text>`);
+async function card(p, i) {
+  const W = 415, box = { x: 20, y: 0, w: 375, h: 242 }, name = p.model ?? "sphere";
+  const turn = turntable(await model(name), views[name], box, 100 + i);
+  const fire = name === "plasma" ? sparks(turn.at(.004, .059, -.284)) : { css: "", art: "" };
+  const meta = p.pushedAt ? `Updated ${date(p.pushedAt, { month: "short", year: "numeric" })}` : "Live";
+  const title = p.title.length > 24 ? p.title.slice(0, 23) + "…" : p.title;
+  return svg(W, 426, `${p.title}: ${p.text}`, turn.css + fire.css,
+    `<clipPath id="c"><rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="6"/></clipPath>
+<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="6" fill="${C.panel}"/><g clip-path="url(#c)">${turn.art}${fire.art}</g>
+<text x="20" y="274" class="k">${esc(p.category)}</text><text x="395" y="274" text-anchor="end" class="k q">${meta}</text>
+<text x="19" y="309" class="h" style="font-size:28px">${esc(title)}</text>
+<path d="M379 306l13-13M382 292.500h10.500V303" fill="none" stroke="${C.ink}" stroke-width="1.6"/>
+${wrap(p.text, 52, 2).map((line, n) => `<text x="20" y="${335 + n * 22}">${esc(line)}</text>`).join("")}
+<text x="20" y="387" class="k q">${esc(p.tags.join(" · "))}</text>`);
 }
 
+// ---------- the year ----------
+function year() {
+  const W = 830, left = 20, width = 790, floor = 392, tallest = 232, rnd = random(8);
+  const totals = weeks.map((week) => week.reduce((sum, d) => sum + d.contributionCount, 0));
+  const step = width / weeks.length, room = step - 3;
+  // One grain per contribution, packed so the busiest week just fits.
+  const pitch = Math.min(3, Math.sqrt(room * tallest / Math.max(1, ...totals))), size = r1(Math.max(.8, Math.min(1.5, pitch * .72)));
+  const across = Math.max(1, Math.floor(room / pitch));
+  const piles = totals.map((total, w) => {
+    const shades = [[], [], []];
+    for (let i = 0; i < total; i++) shades[Math.floor(rnd() * 3)].push([
+      left + w * step + (i % across) * pitch + (rnd() - .5) * pitch * .7,
+      floor - 3 - Math.floor(i / across) * pitch - rnd() * pitch * .7]);
+    return total ? `<g>${shades.map((g, i) => g.length ? `<path d="${grains(g, size)}" opacity="${[.5, .75, 1][i]}"/>` : "").join("")}</g>` : "";
+  }).join("");
+  const drift = Array.from({ length: 60 }, () => {
+    const w = Math.floor(rnd() * totals.length), high = Math.ceil(totals[w] / across) * pitch;
+    return totals[w] ? `<path class="l" d="M${r1(left + w * step + rnd() * room)} ${r1(floor - high - 2 - rnd() * 14)}h${size}" opacity=".45" style="--x:${r1(rnd() * 14 - 7)}px;--y:${r1(-rnd() * 12)}px;animation-duration:${r1(4 + rnd() * 5)}s;animation-delay:${r1(-rnd() * 8)}s"/>` : "";
+  }).join("");
+  const months = weeks.map((week, w) => ({ w, d: week[0].date })).filter((x, i, all) => i && all[i - 1].d.slice(5, 7) !== x.d.slice(5, 7))
+    .map(({ w, d }) => `<text x="${r1(left + w * step)}" y="418" class="k q" style="font-size:14px">${date(d, { month: "short" })}</text>`).join("");
+  return svg(W, 452, `${fmt(calendar.totalContributions)} contributions in the last year, week by week`,
+    `.l{animation:l 7s ease-in-out infinite alternate}@keyframes l{to{transform:translate(var(--x),var(--y))}}`,
+    `<path d="M20 .5h790" stroke="${C.line}"/>
+<text x="15" y="86" class="h" style="font-size:84px;letter-spacing:-.06em">${fmt(calendar.totalContributions)}</text>
+<text x="20" y="120" style="font-size:20px">contributions in the last year. Each grain is one.</text>
+<g class="g" stroke-width="${size}">${piles}${drift}</g>
+<path d="M20 ${floor + .5}h790" stroke="${C.line}"/>${months}`);
+}
+
+// ---------- languages and streaks: two lists that sit side by side ----------
+const row = (i) => 84 + i * 46;
+const list = (title, heading, rows, css = "") => svg(415, 276, title, css, `<text x="20" y="38" class="k">${heading}</text>${rows}`);
+const rule = (i) => `<path d="M20 ${row(i) + 16.5}h375" stroke="${C.line}"/>`;
+
+function languages() {
+  const sizes = new Map();
+  for (const repo of repos) for (const { size, node } of repo.languages.edges)
+    if (!config.hiddenLanguages.includes(node.name)) sizes.set(node.name, (sizes.get(node.name) ?? 0) + size);
+  const total = [...sizes.values()].reduce((a, b) => a + b, 0) || 1;
+  const top = [...sizes].map(([lang, size]) => ({ lang, share: size / total })).sort((a, b) => b.share - a.share).slice(0, 4);
+  const rnd = random(21), full = 200, x0 = 138;
+  const rows = top.map((l, i) => {
+    const y = row(i), width = full * l.share / top[0].share, shades = [[], [], []];
+    for (let n = 0; n < width * 3.6; n++) shades[n % 3].push([x0 + rnd() * width, y - 11 + rnd() * 11]);
+    const edge = Array.from({ length: 6 }, () => `<path class="l" d="M${r1(x0 + width + rnd() * 5)} ${r1(y - 11 + rnd() * 11)}h1.200" opacity=".6" style="--x:${r1(2 + rnd() * 10)}px;--y:${r1(rnd() * 10 - 5)}px;animation-duration:${r1(4 + rnd() * 4)}s;animation-delay:${r1(-rnd() * 7)}s"/>`).join("");
+    return `<text x="20" y="${y}" class="h" style="font-size:19px;letter-spacing:-.03em">${esc(l.lang)}</text><g class="g" stroke-width="1.2">${shades.map((g, n) => g.length ? `<path d="${grains(g, 1.2)}" opacity="${[.45, .7, .95][n]}"/>` : "").join("")}${edge}</g><text x="395" y="${y}" text-anchor="end" class="k">${l.share < .01 ? "&lt;1" : Math.round(l.share * 100)}%</text>${rule(i)}`;
+  }).join("");
+  return list(`Languages in public repos: ${top.map((l) => `${l.lang} ${Math.round(l.share * 100)}%`).join(", ")}`, "Languages, share of public code", rows,
+    `.l{animation:l 7s ease-in-out infinite alternate}@keyframes l{to{transform:translate(var(--x),var(--y))}}`);
+}
+
+function streaks() {
+  const active = days.filter((d) => d.contributionCount).length;
+  const facts = [["Current streak", `${current} days`], ["Longest streak", `${longest} days`], [`Best day, ${date(best.date, { month: "short", day: "numeric" })}`, fmt(best.contributionCount)], ["Active days", fmt(active)]];
+  return list(facts.map((f) => f.join(": ")).join(". "), "Activity, last year", facts.map(([label, value], i) =>
+    `<text x="20" y="${row(i)}">${label}</text><text x="395" y="${row(i)}" text-anchor="end" class="h" style="font-size:22px">${value}</text>${rule(i)}`).join(""));
+}
+
+// ---------- contact ----------
+const contacts = [["Telegram", "https://t.me/yasushiko"], ["Twitter", "https://twitter.com/_yasushiko_"], ["Instagram", "https://instagram.com/_yasushiko_"], ["How this page draws itself", "./studio"]];
+const contact = ([label], i) => svg(415, 66, label, "", `<text x="20" y="40" class="h" style="font-size:20px;letter-spacing:-.035em">${label}</text><path d="M381 40l12-12M383.500 27.500h10V37.500" fill="none" stroke="${C.ink}" stroke-width="1.5"/>${i < 2 ? `<path d="M20 65.500h375" stroke="${C.line}"/>` : ""}`);
+
+// ---------- which projects ----------
 function projects() {
   const byName = new Map(repos.map((repo) => [repo.name.toLowerCase(), repo]));
   const listed = config.projects.flatMap((p) => {
     if (!p.repo) return [p];
     const repo = byName.get(p.repo.toLowerCase());
     // A repo that went private or was deleted drops off the page by itself.
-    return repo ? [{ ...p, url: p.url ?? repo.url, pushedAt: repo.pushedAt, stars: repo.stargazerCount }] : [];
+    return repo ? [{ ...p, url: p.url ?? repo.url, pushedAt: repo.pushedAt }] : [];
   });
   const known = new Set([...config.projects.map((p) => p.repo?.toLowerCase()), ...config.hiddenRepos.map((r) => r.toLowerCase())]);
   // New public repos with a description get a card without anyone editing anything.
   const fresh = repos.filter((r) => r.description && !r.isArchived && !known.has(r.name.toLowerCase()) && r.createdAt.slice(0, 10) > config.newReposAfter)
-    .map((r) => ({ title: r.name.replace(/[-_]+/g, " "), text: r.description, tags: r.languages.edges.slice(0, 2).map((e) => e.node.name), url: r.url, art: "blob", pushedAt: r.pushedAt, stars: r.stargazerCount }));
+    .map((r) => ({ title: r.name.replace(/[-_]+/g, " "), text: r.description, category: "New", tags: r.languages.edges.slice(0, 3).map((e) => e.node.name), url: r.url, pushedAt: r.pushedAt }));
   const newest = (a, b) => b.pushedAt.localeCompare(a.pushedAt);
-  return [...listed.filter((p) => p.pinned), ...[...fresh, ...listed.filter((p) => !p.pinned)].sort(newest)].slice(0, 8);
+  const all = [...listed.filter((p) => p.pinned), ...[...fresh, ...listed.filter((p) => !p.pinned)].sort(newest)].slice(0, 8);
+  // Keep the last row full.
+  return all.slice(0, all.length - (all.length % 2));
 }
 
 // ---------- write ----------
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const shown = projects();
-const files = new Map([["hero.svg", hero()], ["year.svg", year()], ["languages.svg", vials()], ...shown.map((p) => [`project-${slug(p.title)}.svg`, card(p)])]);
+const files = new Map([["header.svg", await hero()]]);
+for (const [i, p] of shown.entries()) files.set(`project-${slug(p.title)}.svg`, await card(p, i));
+files.set("year.svg", year()).set("languages.svg", languages()).set("streaks.svg", streaks());
+for (const [i, c] of contacts.entries()) files.set(`link-${slug(c[0])}.svg`, contact(c, i));
 const assets = new URL("assets/", root);
 await mkdir(assets, { recursive: true });
 for (const file of await readdir(assets)) if (file.endsWith(".svg") && !files.has(file)) await rm(new URL(file, assets));
 for (const [file, content] of files) await writeFile(new URL(file, assets), content);
 
-// Fixed widths sit two to a row on a desktop and stack on a phone. A space between a pair would break the row.
-const cards = shown.map((p) => `<a href="${esc(p.url)}"><img src="./assets/project-${slug(p.title)}.svg" width="415" align="top" alt="${esc(`${p.title}: ${p.text}`)}"></a>`).join("");
-const readme = new URL("README.md", root);
-const before = await readFile(readme, "utf8");
-if (!/<!-- projects -->[\s\S]*<!-- \/projects -->/.test(before)) throw new Error("README is missing its project markers");
-await writeFile(readme, before.replace(/<!-- projects -->[\s\S]*<!-- \/projects -->/, () => `<!-- projects -->\n${cards}\n<!-- /projects -->`));
-for (const [file, content] of files) console.log(file, `${Math.round(content.length / 1024)} KB`);
-console.log({ total: calendar.totalContributions, current, longest, best: best.contributionCount });
+// One unbroken line: any space between the images would open a gap in the black sheet.
+// Fixed widths sit two to a row on a desktop and stack on a phone.
+const image = (file, width) => `<img src="./assets/${file}.svg" width="${width}" align="top" alt="${esc(files.get(`${file}.svg`).match(/<title>(.*)<\/title>/)[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"))}">`;
+const link = (url, inner) => `<a href="${esc(url)}">${inner}</a>`;
+const page = image("header", 830) + shown.map((p) => link(p.url, image(`project-${slug(p.title)}`, 415))).join("")
+  + image("year", 830) + image("languages", 415) + image("streaks", 415) + contacts.map(([label, url]) => link(url, image(`link-${slug(label)}`, 415))).join("");
+await writeFile(new URL("README.md", root), `<!-- Written by studio/generate.mjs. Edit studio/projects.json instead. -->\n<div align="center">${page}</div>\n`);
+let sum = 0;
+for (const [file, content] of files) { sum += content.length; console.log(file, `${Math.round(content.length / 1024)} KB`); }
+console.log({ total: calendar.totalContributions, current, longest, best: best.contributionCount, KB: Math.round(sum / 1024) });
