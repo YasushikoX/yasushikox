@@ -1,6 +1,5 @@
 // Draws the profile from live GitHub data. Nothing to install.
 // Run: GITHUB_TOKEN=... node studio/generate.mjs
-import { createHash } from "node:crypto";
 import { readFile, writeFile, mkdir, readdir, rm } from "node:fs/promises";
 import * as opentype from "./vendor/opentype.mjs";
 import { scene, W } from "./horizon.mjs";
@@ -133,11 +132,9 @@ function picture(name, alt, draw, attrs = 'width="100%"') {
     files.set(`${name}-${theme}.svg`, draw(theme, false));
     if (draw.length > 1) files.set(`${name}-${theme}-phone.svg`, draw(theme, true));
   }
-  // GitHub keeps serving an old picture for minutes, unless its address changes with its content.
-  const address = (file) => `./assets/${file}.svg?v=${createHash("sha256").update(files.get(`${file}.svg`)).digest("hex").slice(0, 8)}`;
-  const source = (media, file) => `<source media="${media}" srcset="${address(file)}">`;
+  const source = (media, file) => `<source media="${media}" srcset="./assets/${file}.svg">`;
   const narrow = draw.length > 1 ? source("(max-width: 900px) and (prefers-color-scheme: light)", `${name}-light-phone`) + source("(max-width: 900px)", `${name}-dark-phone`) : "";
-  return `<picture>${narrow}${source("(prefers-color-scheme: light)", `${name}-light`)}<img src="${address(`${name}-dark`)}" ${attrs} align="top" alt="${esc(alt)}"></picture>`;
+  return `<picture>${narrow}${source("(prefers-color-scheme: light)", `${name}-light`)}<img src="./assets/${name}-dark.svg" ${attrs} align="top" alt="${esc(alt)}"></picture>`;
 }
 const link = (url, inner) => `<a href="${esc(url)}">${inner}</a>`;
 const page = picture("horizon", "Yasushiko. A mountain range drawn from the last year of contributions.", (t, s) => hero(t, s))
