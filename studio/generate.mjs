@@ -117,10 +117,10 @@ function project(p, theme, small) {
     + write(regular, tags, 13.5, 806, 30, { end: true, max: 165, ...fill(c.faint) }));
 }
 
-const contacts = [["Telegram", "https://t.me/yasushiko"], ["Twitter", "https://twitter.com/_yasushiko_"], ["Instagram", "https://instagram.com/_yasushiko_"], ["How this is drawn", "./studio"]];
+const contacts = [["Telegram", "https://t.me/yasushiko"], ["Twitter", "https://twitter.com/_yasushiko_"], ["Instagram", "https://instagram.com/_yasushiko_"]];
 const contact = (label, theme) => {
   const w = Math.ceil(measure(bold, label, 15.5)) + 24;
-  return svg(w, 48, label, write(bold, label, 15.5, 12, 32, fill(label.startsWith("How") ? ink[theme].faint : ink[theme].strong)));
+  return svg(w, 48, label, write(bold, label, 15.5, 12, 32, fill(ink[theme].strong)));
 };
 
 // ---------- write ----------
