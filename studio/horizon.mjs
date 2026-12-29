@@ -1,5 +1,5 @@
 // The landscape. One ridge per month of the last year; busier days make higher peaks.
-export const W=830,H=440,Y=342,T=60;
+export const W=830,H=440,Y=342,T=90;
 const rnd=seed=>()=>((seed=(seed*16807)%2147483647)-1)/2147483646, r1=n=>Math.round(n*10)/10;
 const hex=(a,b,t)=>{const p=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),A=p(a),B=p(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
@@ -12,7 +12,7 @@ export const themes={
   near:['#27325f','#1c4260','#2a3566','#33305f'],warm:['#fff0d6','#ffffff','#ffeedd','#ffe6c8'],cool:['#54619c','#3f78a6','#5865a4','#6a5f9c'],snow:['#fffaf4','#ffffff','#fffaf8','#fff6ec'],ink:['#fff','#fff','#fff','#fff'],cloud:['#fff1ea','#ffffff','#fff3f0','#ffeadf'],water:['#7f97c6','#6fa9d3','#8398ca','#8d92c4'],night:0}};
 export function scene({days,theme='dark',name,label,view=[0,0,W,H],caption=''}){
  const C=themes[theme]; let css='',defs='';
- const K=C.night?'0%,8%{A}26%,54%{B}70%,76%{C}90%{D}100%{A}':'0%,6%{A}22%,40%{D}56%{C}76%,82%{B}100%{A}';
+ const K=C.night?'0%,9%{A}30%,56%{B}70%,76%{C}90%{D}100%{A}':'0%,6%{A}30%,46%{D}60%{C}80%,87%{B}100%{A}';
  const key=(n,p,c)=>{css+=`@keyframes ${n}{${K.replace(/[ABCD](?=})/g,m=>`${p}:${c['ABCD'.indexOf(m)]}`)}}.${n}{${p}:${c[0]};animation:${n} ${T}s linear infinite}`};
  C.sky.forEach((c,i)=>key('s'+i,'stop-color',c)); key('wm','stop-color',C.warm);key('cl','stop-color',C.cool);key('sn','fill',C.snow);key('cd','stop-color',C.cloud);key('wt','fill',C.water);key('nr','fill',C.near);
  // light comes from the right at sunset, from above at night, from the left in the morning
@@ -63,10 +63,8 @@ export function scene({days,theme='dark',name,label,view=[0,0,W,H],caption=''}){
    extra=`<g clip-path="url(#k${i})" opacity="${r1(o)}">${f.S?`<path d="${f.S}" class="sn" opacity=".92"/>`:""}<g class="lr"><path d="${f.W_}" fill="url(#W)"/><path d="${f.L_}" fill="url(#C)"/></g><g class="ll"><path d="${f.L_}" fill="url(#W)"/><path d="${f.W_}" fill="url(#C)"/></g><path d="${f.C_}" fill="url(#C)" opacity=".55"/></g>`}
   let trees='';if(r.far<.5){const R=rnd(r.seed+9),n=noise(r.seed+21),big=3.5+(1-r.far)*7;for(let x=-10;x<W+10;x+=1.4+R()*big*.5){const g=n(x/34)*.7+n(x/11)*.3;if(g<.42+r.far*.25)continue;const q=r.pts[Math.min(r.pts.length-1,Math.max(0,Math.round((x+24)/2.5)))];trees+=pine(x,q[1]+1.5,big*(.55+R()*.75)*(.6+g*.7),R)}}
   r.svg=`<g class="r" style="--d:${r1(1+t*5)}px"><path d="${d}${trees}" fill="url(#g${i})"/>${extra}</g>`});
- // the sun sets in the deepest gap of the skyline, whatever this year's mountains look like
- const skyline=x=>Math.min(...ridges.map(r=>r.pts.reduce((a,b)=>Math.abs(b[0]-x)<Math.abs(a[0]-x)?b:a)[1]));let gap=560,best=-1;for(let x=500;x<=620;x+=5){const v=(skyline(x-22)+skyline(x-11)+skyline(x)*2+skyline(x+11)+skyline(x+22))/6-Math.abs(x-560)*.06;if(v>best){best=v;gap=x}}
  // Sun and moon each ride a real circle at a constant speed: up on the left, down on the right.
- // The sun's circle peaks just under the name, the moon's passes over it.
+ // Wide circles, so neither ever seems to speed up and drop. The sun's peaks just under the name, the moon's passes over it.
  const orbit=(cy,R,end,rise,set,now)=>{ // degrees from the top of the circle, by percent of the loop
   const speed=now===undefined?2*end/(set-rise):(now+end)/(100-rise),down=now===undefined?set:(end-now)/speed;
   const at=now===undefined?t=>t<rise||t>down?null:-end+(t-rise)*speed:t=>t<=down?now+t*speed:t<rise?null:-end+(t-rise)*speed;
@@ -74,7 +72,7 @@ export function scene({days,theme='dark',name,label,view=[0,0,W,H],caption=''}){
   // its light on the water stays right below it
   let glide='';for(let t=0;t<=100;t+=2){const g=at(t);glide+=g===null?`${t}%{transform:translateX(${t<rise&&now===undefined||now!==undefined&&t>(down+rise)/2?-90:920}px);opacity:0}`:`${t}%{transform:translateX(${r1(415+R*Math.sin(g*Math.PI/180))}px);opacity:${r1(smooth((end-Math.abs(g))/14))}}`}
   return {turn:turn+fade,glide,top:cy-R,cy,start:now??-end}};
- const now=Math.asin((gap-415)/415)*180/Math.PI,sun=orbit(600,415,55,C.night?66:36,0,now),moon=orbit(1085,1045,25.5,17,67);
+ const open=500,now=Math.asin((open-415)/560)*180/Math.PI,sun=orbit(745,560,45,C.night?62:44,0,now),moon=orbit(1085,1045,25.5,22,72);
  // ---------- foreground: two wooded banks frame the lake ----------
  const R=rnd(4242);const [vx,vy,vw,vh]=view,rx=vx+vw-W;let bankL=`M-10 ${Y+7}V${Y-14}C40 ${Y-15} 92 ${Y-8} 150 ${Y-3}C186 ${Y} 214 ${Y+1} 236 ${Y+3}C160 ${Y+6} 60 ${Y+8} -10 ${Y+7}z`,bankR=`M${W+10} ${Y+7}V${Y-18}C${W-46} ${Y-18} ${W-96} ${Y-9} ${W-140} ${Y-4}C${W-170} ${Y-1} ${W-190} ${Y+1} ${W-206} ${Y+3}C${W-140} ${Y+6} ${W-60} ${Y+8} ${W+10} ${Y+7}z`;
  for(const [x0,x1,h0,h1,n] of [[-6,150,74,12,30],[W-138,W+6,14,92,28]])for(let i=0;i<n;i++){const t=(i+R()*.8)/n,x=x0+(x1-x0)*t,h=(h0+(h1-h0)*t)*(.5+R()*.62),e=x0<0?t:1-t;const tree=pine(x,Y-12+e*10,h,R);x0<0?bankL+=tree:bankR+=tree}
@@ -97,10 +95,10 @@ export function scene({days,theme='dark',name,label,view=[0,0,W,H],caption=''}){
 .r{animation:sw 46s ease-in-out infinite alternate}@keyframes sw{from{transform:translateX(calc(var(--d)*-1))}to{transform:translateX(var(--d))}}
 .m{animation:mi 41s ease-in-out infinite alternate}@keyframes mi{from{transform:translateX(-80px)}to{transform:translateX(80px)}}
 .sun{transform-origin:415px ${sun.cy}px;transform:rotate(${r1(sun.start)}deg);animation:sun ${T}s linear infinite}@keyframes sun{${sun.turn}}
-.sx{transform:translateX(${gap}px);animation:sx ${T}s linear infinite}@keyframes sx{${sun.glide}}
+.sx{transform:translateX(${open}px);animation:sx ${T}s linear infinite}@keyframes sx{${sun.glide}}
 .mo{transform-origin:415px ${moon.cy}px;transform:rotate(${r1(moon.start)}deg);animation:mo ${T}s linear infinite}@keyframes mo{${moon.turn}}
 .mx{opacity:0;animation:mx ${T}s linear infinite}@keyframes mx{${moon.glide}}
-.nt{opacity:0;animation:nt ${T}s linear infinite}@keyframes nt{0%,13%{opacity:0}28%,56%{opacity:1}71%,100%{opacity:0}}
+.nt{opacity:0;animation:nt ${T}s linear infinite}@keyframes nt{0%,17%{opacity:0}33%,57%{opacity:1}71%,100%{opacity:0}}
 .tw{animation:tw 4.8s ease-in-out infinite alternate}@keyframes tw{from{opacity:1}to{opacity:.35}}
 .met{opacity:0;animation:met 20s ease-in infinite}@keyframes met{0%,55%{transform:translate(650px,30px) rotate(152deg);opacity:0}56%{opacity:1}60%,100%{transform:translate(360px,184px) rotate(152deg);opacity:0}}
 .cl0{animation:c0 90s linear infinite alternate}@keyframes c0{to{transform:translateX(70px)}}.cl1{animation:c1 80s linear infinite alternate}@keyframes c1{to{transform:translateX(-60px)}}.cl2{animation:c2 70s linear infinite alternate}@keyframes c2{to{transform:translateX(44px)}}

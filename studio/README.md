@@ -2,7 +2,7 @@
 
 `generate.mjs` draws the whole profile from the GitHub API, with nothing to install. The nightly workflow runs it and commits what changed.
 
-- **The landscape** (`horizon.mjs`) is the last year of contributions. Each ridge is 30 days, the newest farthest away, and busier days make higher peaks. It redraws once a week. One loop is 60 seconds: sunset, night, sunrise. In light mode it is daytime.
+- **The landscape** (`horizon.mjs`) is the last year of contributions. Each ridge is 30 days, the newest farthest away, and busier days make higher peaks. It redraws once a week. One loop is 90 seconds: sunset, night, sunrise. In light mode it is daytime.
 - **Add or edit a project:** `projects.json`.
 - **New public repos** with a description get a row automatically. Put a name in `hiddenRepos` to keep one off.
 - **Phones** get their own drawings, so the text stays readable.
